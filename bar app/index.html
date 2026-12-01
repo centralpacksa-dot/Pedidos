@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f172a"><link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<title>Gestión Bar</title>
+<style>
+:root{--bg:#0f172a;--card:#1e293b;--tx:#f1f5f9;--mut:#94a3b8;--ac:#22c55e;--wa:#f59e0b;--rd:#ef4444}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:16px system-ui,sans-serif;padding-bottom:80px}
+header{display:flex;justify-content:space-between;align-items:center;padding:10px 16px;background:var(--card);position:sticky;top:0;z-index:5}
+button,input{font:inherit}button{background:var(--ac);color:#04210f;border:0;border-radius:10px;padding:12px 16px;font-weight:600}
+button:disabled{opacity:.4}button.s{background:#334155;color:var(--tx)}
+input{width:100%;padding:12px;border-radius:10px;border:1px solid #334155;background:#0b1220;color:var(--tx);margin:6px 0}
+main{padding:12px}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.mesa{padding:18px 6px;text-align:center;border-radius:12px;background:var(--card);border:2px solid transparent}
+.mesa.ocupada{border-color:var(--wa)}.mesa.cuenta_pedida{border-color:var(--rd)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--card);padding:10px 12px;border-radius:10px;margin:6px 0}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:4px 0}.chips button{white-space:nowrap}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;gap:8px;background:var(--card);padding:8px 8px calc(8px + env(safe-area-inset-bottom))}nav button{flex:1}
+.st{font-size:13px;color:var(--mut)}.listo{color:var(--ac);font-weight:700}
+.off{background:var(--wa);color:#000;text-align:center;padding:4px;font-size:13px}
+</style></head><body><div id="app"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const SB_URL='https://hggczhwvdvwoonfskccp.supabase.co',SB_KEY='sb_publishable_zrasAJON1V-pAc8xHHD1dg_0NLQCEmd';
+const sb=supabase.createClient(SB_URL,SB_KEY);
+const $=s=>document.querySelector(s),app=$('#app');
+const ls=(k,v)=>v===undefined?JSON.parse(localStorage.getItem(k)||'null'):localStorage.setItem(k,JSON.stringify(v));
+const e=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const money=n=>'$'+Number(n).toLocaleString('es-AR');
+let P=ls('perfil'),M=ls('menu')||{cats:[],prods:[],mesas:[]},Q=ls('cola')||[],PED=ls('ped')||[],COC=[];
+let cart=[],mesa=null,cat=null,tab='mesas',bloq=false;
+
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+addEventListener('online',()=>{sync();menu().then(cargar)});addEventListener('offline',()=>render());
+
+function login(){app.innerHTML=`<main><h2>Gestión Bar</h2><input id=em type=email placeholder="Email"><input id=pw type=password placeholder="Contraseña"><button onclick="entrar()">Ingresar</button><p id=er class=st></p></main>`}
+async function entrar(){const {error}=await sb.auth.signInWithPassword({email:$('#em').value.trim(),password:$('#pw').value});
+  if(error)$('#er').textContent='No se pudo ingresar: '+error.message;else boot()}
+async function salir(){await sb.auth.signOut();localStorage.clear();location.reload()}
+
+async function boot(){
+  const {data:{session}}=await sb.auth.getSession();
+  if(!session)return login();
+  if(navigator.onLine){
+    const {data:p}=await sb.from('perfiles').select('nombre,rol').eq('user_id',session.user.id).maybeSingle();
+    if(p){P=p;ls('perfil',p)}
+    const {data:s}=await sb.from('suscripciones').select('estado,vence_el,dias_gracia').maybeSingle();
+    if(s){const lim=new Date(s.vence_el+'T00:00:00');lim.setDate(lim.getDate()+s.dias_gracia);bloq=s.estado!=='activa'||new Date()>lim}
+  }
+  if(!P)return app.innerHTML='<main><h2>Sin negocio asignado</h2><p class=st>Pedile al administrador que habilite tu usuario.</p><button class=s onclick="salir()">Salir</button></main>';
+  render();await menu();await cargar();sync();
+  if(!boot.rt){boot.rt=1;sb.channel('rt').on('postgres_changes',{event:'*',schema:'public',table:'pedido_items'},()=>cargar()).subscribe();
+    setInterval(()=>{sync();cargar()},20000)}
+}
+
+async function menu(){
+  if(!navigator.onLine)return;
+  const [c,p,m]=await Promise.all([
+    sb.from('categorias').select('id,nombre').eq('activa',true).order('orden'),
+    sb.from('productos').select('id,categoria_id,nombre,precio,costo,destino').eq('activo',true).eq('disponible',true).order('nombre'),
+    sb.from('mesas').select('id,nombre,estado').eq('activa',true)]);
+  if(!c.error&&!p.error&&!m.error){M={cats:c.data,prods:p.data,mesas:m.data};ls('menu',M)}
+}
+async function cargar(){
+  if(!navigator.onLine||!P)return;
+  if(P.rol==='cocina'){
+    const r=await sb.from('pedido_items').select('id,nombre,cantidad,nota,pedidos(numero,mesas(nombre))').eq('estado','en_cocina').order('creado_en');
+    if(!r.error)COC=r.data;
+  }else{
+    const r=await sb.from('pedidos').select('id,numero,mesas(nombre),pedido_items(id,nombre,cantidad,estado)').in('estado',['abierto','en_cocina','listo','entregado']).order('creado_en',{ascending:false});
+    if(!r.error){PED=r.data;ls('ped',PED)}
+  }
+  render();
+}
+async function sync(){
+  if(!Q.length||!navigator.onLine||sync.b)return;sync.b=1;
+  try{for(const o of [...Q]){
+    if((await sb.from('pedidos').upsert(o.p,{onConflict:'id',ignoreDuplicates:true})).error)break;
+    if((await sb.from('pedido_items').upsert(o.i,{onConflict:'id',ignoreDuplicates:true})).error)break;
+    await sb.from('mesas').update({estado:'ocupada'}).eq('id',o.p.mesa_id);
+    Q=Q.filter(x=>x!==o);ls('cola',Q);
+  }}finally{sync.b=0}
+  render();cargar();
+}
+
+function go(t){tab=t;render();if(t==='pedidos')cargar()}
+function pedir(id){mesa=M.mesas.find(m=>m.id===id);cart=[];cat=M.cats[0]?.id;tab='pedir';render()}
+function add(id){const p=M.prods.find(x=>x.id===id),c=cart.find(x=>x.id===id&&!x.nota);c?c.q++:cart.push({...p,q:1});render()}
+function qty(i,d){cart[i].q+=d;if(cart[i].q<1)cart.splice(i,1);render()}
+function nota(i){const n=prompt('Aclaración (ej: sin cebolla)',cart[i].nota||'');if(n!==null){cart[i].nota=n.trim();render()}}
+async function estado(id,s){await sb.from('pedido_items').update({estado:s}).eq('id',id);cargar()}
+
+function enviar(){
+  if(!mesa||!cart.length)return;
+  const id=crypto.randomUUID(),now=new Date().toISOString();
+  Q.push({p:{id,tipo:'mesa',mesa_id:mesa.id,estado:'en_cocina',creado_en:now},
+    i:cart.map(c=>({id:crypto.randomUUID(),pedido_id:id,producto_id:c.id,nombre:c.nombre,precio:c.precio,costo:c.costo,cantidad:c.q,nota:c.nota||null,destino:c.destino,estado:'en_cocina',creado_en:now}))});
+  ls('cola',Q);
+  M.mesas.find(x=>x.id===mesa.id).estado='ocupada';ls('menu',M);
+  cart=[];mesa=null;tab='mesas';render();sync();
+}
+
+const vMesas=()=>`<div class=grid>${[...M.mesas].sort((a,b)=>a.nombre.localeCompare(b.nombre,'es',{numeric:true})).map(m=>`<div class="mesa ${m.estado}" onclick="pedir('${m.id}')">${e(m.nombre)}<div class=st>${m.estado.replace('_',' ')}</div></div>`).join('')}</div>`||'';
+function vPedir(){
+  const tot=cart.reduce((s,c)=>s+c.precio*c.q,0);
+  return `<button class=s onclick="go('mesas')">← ${e(mesa.nombre)}</button>
+  <div class=chips>${M.cats.map(c=>`<button class="${c.id===cat?'':'s'}" onclick="cat='${c.id}';render()">${e(c.nombre)}</button>`).join('')}</div>
+  ${M.prods.filter(p=>p.categoria_id===cat).map(p=>`<div class=row onclick="add('${p.id}')"><span>${e(p.nombre)}</span><b>${money(p.precio)}</b></div>`).join('')}
+  <h3>Pedido</h3>${cart.map((c,i)=>`<div class=row><span>${c.q}× ${e(c.nombre)}${c.nota?`<div class=st>${e(c.nota)}</div>`:''}</span><span><button class=s onclick="qty(${i},-1)">−</button> <button class=s onclick="qty(${i},1)">+</button> <button class=s onclick="nota(${i})">✎</button></span></div>`).join('')||'<p class=st>Tocá un producto para agregarlo</p>'}
+  <button style="width:100%;margin-top:8px" onclick="enviar()" ${cart.length?'':'disabled'}>Enviar a cocina · ${money(tot)}</button>`;
+}
+const vPedidos=()=>PED.map(p=>`<div class=row style="display:block"><b>#${p.numero??'…'} ${e(p.mesas?.nombre||'')}</b>${p.pedido_items.map(i=>`<div class="st ${i.estado==='listo'?'listo':''}" style="display:flex;justify-content:space-between;align-items:center;margin-top:4px"><span>${i.cantidad}× ${e(i.nombre)} · ${i.estado.replace('_',' ')}</span>${i.estado==='listo'?`<button onclick="estado('${i.id}','entregado')">Entregado</button>`:''}</div>`).join('')}</div>`).join('')||'<p class=st>No hay pedidos activos.</p>';
+const vCocina=()=>COC.map(i=>`<div class=row><span>${i.cantidad}× ${e(i.nombre)}<div class=st>${e(i.pedidos?.mesas?.nombre||'')} #${i.pedidos?.numero??''} ${e(i.nota||'')}</div></span><button onclick="estado('${i.id}','listo')">Listo</button></div>`).join('')||'<p class=st>Sin comandas pendientes.</p>';
+
+function render(){
+  if(!P)return;
+  if(bloq)return app.innerHTML='<main><h2>Cuenta suspendida</h2><p>Regularizá el pago del servicio para seguir usando el sistema.</p><button class=s onclick="salir()">Salir</button></main>';
+  const cocina=P.rol==='cocina';
+  const head=`<header><b>${e(P.nombre)} · ${P.rol}</b><span class=st>${Q.length?Q.length+' sin enviar':''}</span><button class=s onclick="salir()">Salir</button></header>`+(navigator.onLine?'':'<div class=off>Sin conexión: los pedidos se guardan y se envían solos</div>');
+  const nav=cocina?'':`<nav><button class=s onclick="go('mesas')">Mesas</button><button class=s onclick="go('pedidos')">Mis pedidos</button></nav>`;
+  const body=cocina?vCocina():tab==='pedir'&&mesa?vPedir():tab==='pedidos'?vPedidos():vMesas();
+  app.innerHTML=head+'<main>'+body+'</main>'+nav;
+}
+boot();
+</script></body></html>
