@@ -87,6 +87,19 @@ input[type=date]{min-width:0;width:100%;max-width:100%;-webkit-appearance:none;a
 .hr{display:flex;gap:8px}
 :root{--lk:#7a0f0f;--bd2:#d6cdbd;--inp:#fff;--tag:#eee8dc;--soft:#fbf9f5;--hov:#f3ede2;color-scheme:light}
 @media screen{html[data-tema=oscuro]{color-scheme:dark;--r:#9b1c1c;--r2:#b02525;--lk:#ff9d94;--n:#ece7df;--g:#a8a094;--bg:#141211;--card:#1f1c1a;--line:#322d29;--ok:#6fd08c;--okb:#173324;--wr:#f0c060;--wrb:#3a2e12;--bd:#ff8a80;--bdb:#3d1a18;--sh:0 1px 2px rgba(0,0,0,.45);--bd2:#4a433b;--inp:#2a2623;--tag:#322d29;--soft:#252220;--hov:#2b2724}}
+#sd details.mg{margin:2px 0}
+#sd summary{list-style:none;cursor:pointer;padding:10px 12px;border-radius:10px;color:var(--n);font-weight:700;font-size:14px;display:flex;justify-content:space-between;align-items:center}
+#sd summary::-webkit-details-marker{display:none}
+#sd summary::after{content:'▸';font-size:11px;color:var(--g);transition:transform .15s}
+#sd details[open]>summary::after{transform:rotate(90deg)}
+#sd summary:hover{background:var(--hov)}
+#sd details>a{display:block;margin-left:10px;font-weight:600}
+details.mm{margin-bottom:8px}
+details.mm>summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;padding:14px;background:var(--card);border:1px solid var(--line);border-radius:14px;font-weight:700;box-shadow:var(--sh)}
+details.mm>summary::-webkit-details-marker{display:none}
+details.mm>summary::after{content:'›';color:var(--g);font-size:18px;transition:transform .15s}
+details.mm[open]>summary::after{transform:rotate(90deg)}
+details.mm>.row{margin:6px 0 0 10px}
 </style></head><body><div id="app"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
@@ -112,18 +125,31 @@ async function boot(){const{data:{session}}=await sb.auth.getSession();if(!sessi
  try{const{data:mf}=await sb.auth.mfa.listFactors();window.MFAN=((mf&&mf.totp)||[]).filter(x=>x.status==='verified').length}catch(e){window.MFAN=null}
  try{const{data:cj0}=await sb.from('cajas').select('id').eq('estado','abierta').eq('abierta_por',session.user.id).maybeSingle();window.CJID=cj0?cj0.id:null}catch(e){window.CJID=null}
  if(u.rol==='admin'){try{const{count:pwc}=await sb.from('pedidos_web').select('id',{count:'exact',head:true}).eq('estado','pendiente');window.PWN=pwc||0}catch(e){window.PWN=0}}
+ try{const{data:cfm}=await sb.from('configuracion').select('mensajes').single();window.MSGC=(cfm&&cfm.mensajes)||{}}catch(e){window.MSGC={}}
  app.innerHTML=`<header><b>CENTRAL PACK</b><button class=hb onclick="gsOpen()"><span>🔍</span> Buscar</button><span class=hr><button id=tm title="Modo oscuro / claro" aria-label="Modo oscuro / claro" onclick="toggleTema()">🌙</button><button onclick="sb.auth.signOut().then(()=>location.reload())">Salir</button></span></header>${sidebar()}<main id=main></main>
  <nav><a href="#/inicio" data-r=inicio><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Inicio</a><a href="#/clientes" data-r=clientes><svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M21 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg>Clientes</a><a href="#/productos" data-r=productos><svg viewBox="0 0 24 24"><path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3.3 7L12 12l8.7-5M12 22V12"/></svg>Productos</a><a href="#/pedido" data-r=pedido><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>Pedido</a><a href="#/mas" data-r=mas><svg viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.6"/></svg>Más</a></nav>`;
- main=document.getElementById('main');aplicarTema(document.documentElement.dataset.tema==='oscuro'?'oscuro':'claro');
+ main=document.getElementById('main');document.getElementById('sd').addEventListener('toggle',e=>{const d=e.target;if(d.dataset&&d.dataset.g!==undefined){if(d.dataset.auto){delete d.dataset.auto;return}MG[d.dataset.g]=d.open;mgSave()}},true);aplicarTema(document.documentElement.dataset.tema==='oscuro'?'oscuro':'claro');
  if(u.rol==='vendedor')document.querySelector('nav a[data-r=inicio]').remove();
  if(u.rol==='repartidor'){const pa=document.querySelector('nav a[data-r=pedido]'),na=pa.cloneNode(true);na.href='#/entregas';na.dataset.r='entregas';na.lastChild.textContent='Entregas';pa.replaceWith(na);['inicio','clientes','productos'].forEach(k=>document.querySelector('nav a[data-r='+k+']').remove())}
  if(u.rol==='caja'){const pa=document.querySelector('nav a[data-r=pedido]'),na=pa.cloneNode(true);na.href='#/caja';na.dataset.r='caja';na.lastChild.textContent='Caja';pa.replaceWith(na);document.querySelector('nav a[data-r=inicio]').remove()}
  route()}
-const MENU=[['','Ventas'],['#/pedidosweb','Pedidos web','pedidosweb',1],['#/entregas','Entregas','entregas'],['#/caja','Caja','caja'],['#/pedido','Nuevo pedido','pedido'],['#/pedidos','Pedidos','pedidos'],['#/clientes','Clientes','clientes'],['','Catálogo'],['#/productos','Productos','productos'],['#/compras','Compras','compras',1],['#/inmov','Stock inmovilizado','inmov',1],['','Análisis'],['#/inicio','Inicio','inicio'],['#/estadisticas','Estadísticas','estadisticas',1],['#/notas','Notas','notas'],['','Sistema'],['#/usuarios','Usuarios','usuarios',1],['#/cajas','Cierres de caja','cajas',1],['#/configuracion','Configuración','configuracion',1],['#/respaldo','Respaldo completo','respaldo',1],['#/auditoria','Auditoría','auditoria',1],['#/seguridad','Seguridad','seguridad'],['#/web','Cuentas de la web','web',1]];
+const GR=[
+ ['Inicio',[['#/inicio','Inicio','inicio','Resumen de ventas, cobranzas y alertas']]],
+ ['Ventas',[['#/pedido','Nuevo pedido','pedido','Cargá un pedido nuevo'],['#/pedidos','Pedidos','pedidos','Buscá cualquier pedido por número, fecha o cliente'],['#/clientes','Clientes','clientes','Fichas, deudas, recordatorios y avisos por zona'],['#/entregas','Entregas','entregas','Pedidos para entregar y cobrar']]],
+ ['Caja',[['#/caja','Caja','caja','Ventas de mostrador y cierre del día'],['#/cajas','Cierres de caja','cajas','Historial de cajas y diferencias',1]]],
+ ['Web',[['#/pedidosweb','Pedidos web','pedidosweb','Pedidos que hicieron tus clientes desde la web',1],['#/web','Cuentas de la web','web','Aprobá a los clientes que se registran',1]]],
+ ['Productos y compras',[['#/productos','Productos','productos','Precios, costos, stock y fotos'],['#/compras','Compras','compras','Registro de compras: ver, editar y cargar nuevas',1],['#/inmov','Stock inmovilizado','inmov','Capital parado en productos que no se venden',1]]],
+ ['Análisis',[['#/estadisticas','Estadísticas','estadisticas','Ventas, ganancias, productos y clientes',1],['#/notas','Notas','notas','Tareas pendientes, proveedores y apuntes']]],
+ ['Seguridad',[['#/seguridad','Verificación en dos pasos','seguridad','Verificación en dos pasos y dispositivos'],['#/respaldo','Respaldo completo','respaldo','Descargá una copia de todos tus datos',1],['#/auditoria','Auditoría','auditoria','Quién cambió o borró qué',1]]],
+ ['Configuración',[['#/usuarios','Usuarios','usuarios','Crear y administrar usuarios y roles',1],['#/mensajes','Mensajes de WhatsApp','mensajes','Editá los recordatorios y los avisos',1],['#/configuracion','Medios de cobro','configuracion','Medios de cobro habilitados en caja',1]]]
+];
+const MG=(()=>{try{return JSON.parse(localStorage.getItem('cp_mg')||'{}')}catch(e){return{}}})(),mgSave=()=>{try{localStorage.setItem('cp_mg',JSON.stringify(MG))}catch(e){}};
 const OK={caja:['caja','cierre','clientes','cliente','productos','pedidos','notas','nota','seguridad','mas'],vendedor:['pedido','pedidos','clientes','cliente','productos','notas','nota','seguridad','mas','recordatorios','avisozona'],repartidor:['entregas','notas','nota','seguridad','mas']},OKD={caja:'caja',vendedor:'clientes',repartidor:'entregas'};
 const RC=['caja','clientes','productos','pedidos','notas','seguridad'],CAJA_OK=['caja','cierre','clientes','cliente','productos','pedidos','notas','nota','seguridad','mas'];
-const itemsDe=()=>OK[me.rol]?MENU.filter(x=>x[0]&&OK[me.rol].includes(x[2])):MENU.filter(x=>!x[3]||admin);
-const sidebar=()=>`<aside id=sd>${itemsDe().map(x=>x[0]?`<a href="${x[0]}" data-s="${x[2]}">${x[1]}</a>`:`<h4>${x[1]}</h4>`).join('')}</aside>`;
+const vis=x=>OK[me.rol]?OK[me.rol].includes(x[2]):(!x[4]||admin);
+const gv=()=>GR.map(([t,it])=>[t,it.filter(vis)]).filter(g=>g[1].length);
+const lnk=x=>`<a href="${x[0]}" data-s="${x[2]}">${x[1]}${x[2]==='pedidosweb'&&window.PWN>0?` <span class="tag warn">${window.PWN}</span>`:''}</a>`;
+const sidebar=()=>`<aside id=sd>${gv().map(([t,it])=>it.length===1?lnk(it[0]):`<details class=mg data-g="${t}" ${MG[t]?'open':''}><summary>${t}</summary>${it.map(lnk).join('')}</details>`).join('')}</aside>`;
 let GS=null;
 async function gsLoad(){if(GS&&Date.now()-GS.t<12e4)return GS;const[c,p]=await Promise.all([all(()=>sb.rpc('clientes_resumen').select('id,nombre,razon_social,telefono,zona')),prods()]);GS={c,p,t:Date.now()};return GS}
 function gsOpen(){
@@ -139,10 +165,11 @@ function gsOpen(){
   G.p.filter(x=>inc(norm(x.nombre+' '+x.codigo+' '+(x.descripcion||'')),t)).slice(0,6).forEach(x=>{h+=`<a data-p="${esc(q.value.trim())}"><span><b>${esc(x.nombre)}</b> · ${esc(x.codigo)}</span><small class=mut>Producto · stock ${x.stock}</small></a>`});
   if(k===tk)r.innerHTML=h||'<p class=mut style="padding:8px 12px">Sin resultados</p>'}}
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();gsOpen()}if(e.key==='Escape'){const g=document.getElementById('gs');if(g)g.remove()}});
-const R={inicio,clientes,productos,pedido,cliente,web,compra,pedidoedit,mas,estadisticas,notas,nota,inmov,pedidos,respaldo,precios,seguridad,auditoria,compras,compraedit,caja,cierre,cajas,configuracion,usuarios,entregas,pedidosweb,recordatorios,avisozona};
+const R={inicio,clientes,productos,pedido,cliente,web,compra,pedidoedit,mas,estadisticas,notas,nota,inmov,pedidos,respaldo,precios,seguridad,auditoria,compras,compraedit,caja,cierre,cajas,configuracion,usuarios,entregas,pedidosweb,recordatorios,avisozona,mensajes};
 async function route(){const[r,a]=(location.hash||'#/inicio').slice(2).split('/');let k=R[r]?r:(OKD[me.rol]||'inicio');if(OK[me.rol]&&!OK[me.rol].includes(k))k=OKD[me.rol];
- document.querySelectorAll('#sd a').forEach(x=>x.classList.toggle('on',x.dataset.s===(k==='cliente'?'clientes':k==='nota'?'notas':k==='pedidoedit'?'pedidos':k==='compra'||k==='compraedit'?'compras':k)));
- document.querySelectorAll('nav a').forEach(x=>x.classList.toggle('on',x.dataset.r===(k==='cliente'?'clientes':['estadisticas','notas','nota','compra','web','mas','inmov','pedidos','respaldo','precios','seguridad','auditoria','compras','compraedit','cierre','cajas','configuracion','usuarios','pedidosweb'].includes(k)?'mas':k)));
+ document.querySelectorAll('#sd a').forEach(x=>x.classList.toggle('on',x.dataset.s===(k==='cliente'||k==='recordatorios'||k==='avisozona'?'clientes':k==='nota'?'notas':k==='pedidoedit'?'pedidos':k==='compra'||k==='compraedit'?'compras':k)));
+ document.querySelectorAll('#sd a.on').forEach(x=>{const d=x.closest('details');if(d&&!d.open){d.dataset.auto='1';d.open=true}});
+ document.querySelectorAll('nav a').forEach(x=>x.classList.toggle('on',x.dataset.r===(k==='cliente'||k==='recordatorios'||k==='avisozona'?'clientes':['estadisticas','notas','nota','compra','web','mas','inmov','pedidos','respaldo','precios','seguridad','auditoria','compras','compraedit','cierre','cajas','configuracion','usuarios','pedidosweb','mensajes'].includes(k)?'mas':k)));
  main.onclick=main.onchange=main.oninput=null;main.innerHTML='<p class=mut>Cargando…</p>';try{await R[k](a)}catch(e){main.innerHTML='<p class=err>'+esc(e.message||e)+'</p>'}}
 addEventListener('hashchange',()=>main&&route());
 document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#/"]');if(a&&main&&a.getAttribute('href')===location.hash){e.preventDefault();route()}});
@@ -372,7 +399,9 @@ async function pedidoedit(id){
   if(eest.value==='cancelado'&&p.estado!=='cancelado'){const{data:pg}=await sb.from('pagos').select('monto,tipo').eq('pedido_id',id);const t=(pg||[]).reduce((a,x)=>a+(x.tipo==='devolucion'?-1:1)*x.monto,0);
    if(t>0.5&&confirm('Este pedido tenía pagos por '+money(t)+'.\n\nAceptar = registrar ahora la devolución de ese dinero al cliente.\nCancelar = dejarlo como saldo a favor del cliente (crédito para sus próximos pedidos).')){const{error:e3}=await sb.from('pagos').insert({cliente_id:p.cliente_id,pedido_id:+id,monto:t,medio:'efectivo',fecha:hoy(),tipo:'devolucion',nota:'Devolución por pedido cancelado #'+id});if(e3)return m.textContent=e3.message}}
   P=null;ST=null;GS=null;m.className='';m.textContent='✔ Cambios guardados';setTimeout(()=>pedidoedit(id),700)}}
-function mas(){main.innerHTML=`<h2>Más</h2>${[['#/pedidosweb','Pedidos web','Pedidos que hicieron tus clientes desde la web',1],['#/entregas','Entregas','Pedidos para entregar y cobrar',0],['#/usuarios','Usuarios','Crear y administrar usuarios y roles',1],['#/caja','Caja','Ventas de mostrador y cierre del día',0],['#/cajas','Cierres de caja','Historial de cajas y diferencias',1],['#/configuracion','Configuración','Medios de cobro habilitados',1],['#/seguridad','Seguridad','Verificación en dos pasos y dispositivos',0],['#/auditoria','Auditoría','Quién cambió o borró qué',1],['#/respaldo','Respaldo completo','Descargá una copia de todos tus datos',1],['#/pedidos','Pedidos','Buscá cualquier pedido por número, fecha o cliente',0],['#/estadisticas','Estadísticas','Ventas, ganancias, productos y clientes',1],['#/inmov','Stock inmovilizado','Capital parado en productos que no se venden',1],['#/notas','Notas','Tareas pendientes, proveedores y apuntes',0],['#/compras','Compras','Registro de compras: ver, editar y cargar nuevas',1],['#/web','Cuentas de la web','Aprobá a los clientes que se registran',1]].filter(x=>(!x[3]||admin)&&(!OK[me.rol]||OK[me.rol].includes(x[0].slice(2)))).map(([h,t,d])=>`<a class=row href="${h}" style="text-decoration:none;color:inherit"><div><b>${t}</b><br><small>${d}</small></div><span class=mut>›</span></a>`).join('')}`}
+function mas(){const row=x=>`<a class=row href="${x[0]}" style="text-decoration:none;color:inherit"><div><b>${x[1]}</b><br><small>${x[3]}</small></div><span class=mut>›</span></a>`;
+ main.innerHTML=`<h2>Más</h2>${gv().map(([t,it])=>it.length===1?row(it[0]):`<details class=mm data-g="m:${t}" ${MG['m:'+t]?'open':''}><summary>${t} <small class=mut>· ${it.length}</small></summary>${it.map(row).join('')}</details>`).join('')}`;
+ main.querySelectorAll('details.mm').forEach(d=>d.addEventListener('toggle',()=>{MG[d.dataset.g]=d.open;mgSave()}))}
 
 let ST=null,CH=[],ESF={d:'',h:'',g:'dia',v:'gen',m:'ventas'};
 const dd=s=>new Date(s+'T00:00:00'),fi=x=>x.toLocaleDateString('sv'),ad=(s,n)=>{const x=dd(s);x.setDate(x.getDate()+n);return fi(x)},gid=i=>document.getElementById(i);
@@ -702,14 +731,20 @@ async function pedidosweb(){
    window.WEBP={id:w.id,cliente_id:w.cliente_id,nota:w.nota||'',nombre:c.nombre||''};P=null;location.hash='#/pedido'}
   else if(rj){if(!confirm('¿Rechazar este pedido web?'))return;const{error:er}=await sb.from('pedidos_web').update({estado:'rechazado',confirmado_en:new Date().toISOString()}).eq('id',rj);if(er){m.className='err';return m.textContent=er.message}pedidosweb()}}}
 
-const ALIAS='centralpack.sa';
+const MSG0={alias:'centralpack.sa',sin_emojis:false,
+ deuda_uno:'Hola, ¿cómo estás? 👋 Te escribimos de *Central Pack* para recordarte que tenés un saldo pendiente de *{saldo}*, con una antigüedad de *{dias}* (desde el {fecha}).\n\nPodés transferir al alias *{alias}*. Si ya lo pagaste, mandanos el comprobante así lo registramos. ¡Gracias! 🙌',
+ deuda_varios:'Hola, ¿cómo estás? 👋 Te escribimos de *Central Pack* para recordarte que tenés un saldo pendiente de *{saldo}*:\n{pedidos}\n\nEl más antiguo tiene *{dias}*. Podés transferir al alias *{alias}*. Si ya lo pagaste, mandanos el comprobante así lo registramos. ¡Gracias! 🙌',
+ visita:'Hola, ¿cómo estás? 👋 Somos de *Central Pack*. {cuando} hacemos *entregas sin costo* por *{zona}* 🚚\n\nSi querés sumar tu pedido, respondé este mensaje y lo coordinamos. ¡Te esperamos! 🙌'};
+const msgCfg=()=>({...MSG0,...(window.MSGC||{})});
+const stripEmo=t=>t.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}\u{200D}]/gu,'').replace(/[ \t]+\n/g,'\n').replace(/[ \t]{2,}/g,' ').trim();
+const renderTpl=(tpl,v,cfg)=>{const t=String(tpl).replace(/\{(\w+)\}/g,(m,k)=>k in v?v[k]:(k==='alias'?cfg.alias:m));return cfg.sin_emojis?stripEmo(t):t};
+const fillMsg=(tpl,v)=>renderTpl(tpl,v,msgCfg());
 const fdy=d=>{const p=String(d||'').slice(0,10).split('-');return p.length===3?p[2]+'/'+p[1]+'/'+p[0]:''};
 const waTel=t=>{let d=String(t||'').replace(/\D/g,'').replace(/^0+/,'');if(!d)return'';if(d.startsWith('54')){if(d[2]!=='9')d='549'+d.slice(2)}else if(d.length===10)d='549'+d;return d};
 const waUrl=(t,m)=>'https://wa.me/'+waTel(t)+'?text='+encodeURIComponent(m);
-const msgDeuda=ps=>{const tot=ps.reduce((a,x)=>a+x.saldo,0),dd=n=>n+(n===1?' día':' días'),cola=' Podés transferir al alias *'+ALIAS+'*. Si ya lo pagaste, mandanos el comprobante así lo registramos. ¡Gracias! 🙌';
- const t='Hola, ¿cómo estás? 👋 Te escribimos de *Central Pack* para recordarte que tenés un saldo pendiente de *'+money(tot)+'*';
- if(ps.length===1)return t+', con una antigüedad de *'+dd(ps[0].dias)+'* (desde el '+fdy(ps[0].fecha)+').\n\n'+cola.trim();
- return t+':\n'+ps.slice(0,4).map(x=>'• Pedido #'+x.pedido_id+' del '+fdy(x.fecha)+': '+money(x.saldo)).join('\n')+(ps.length>4?'\n• y '+(ps.length-4)+' pedido(s) más':'')+'\n\nEl más antiguo tiene *'+dd(ps[0].dias)+'*.'+cola};
+const msgDeuda=ps=>{const c=msgCfg(),dd=n=>n+(n===1?' día':' días'),tot=ps.reduce((a,x)=>a+x.saldo,0);
+ const v={saldo:money(tot),dias:dd(ps[0].dias),fecha:fdy(ps[0].fecha),pedidos:ps.slice(0,4).map(x=>'• Pedido #'+x.pedido_id+' del '+fdy(x.fecha)+': '+money(x.saldo)).join('\n')+(ps.length>4?'\n• y '+(ps.length-4)+' pedido(s) más':'')};
+ return fillMsg(ps.length===1?c.deuda_uno:c.deuda_varios,v)};
 const recordarDeuda=async(id,tel,ps)=>{window.open(waUrl(tel,msgDeuda([...ps].sort((a,b)=>a.fecha<b.fecha?-1:1))),'_blank');await sb.from('clientes').update({ultimo_recordatorio:new Date().toISOString()}).eq('id',id)};
 async function recordatorios(){
  if(!['admin','vendedor'].includes(me.rol)){main.innerHTML='<p>No tenés permiso para ver esta pantalla.</p>';return}
@@ -739,10 +774,30 @@ async function avisozona(){
  const lista=()=>{const zc=cl.filter(x=>norm(zn(x))===norm(az.value)),b=zc.filter(baja).length,vv=zc.filter(x=>!baja(x)),st=vv.filter(x=>!x.telefono).length,sa=vv.filter(x=>x.telefono&&x.sin_avisos).length,ok=vv.filter(x=>x.telefono&&!x.sin_avisos),env=SD[key()]||[];
   ar.textContent=ok.length+' cliente(s) para avisar'+(st?' · '+st+' sin teléfono':'')+(sa?' · '+sa+' con avisos desactivados':'')+(b?' · '+b+' dados de baja (no se les escribe)':'');
   al.innerHTML=ok.map(x=>`<div class=row><div><b>${esc(x.nombre)}</b><br><small class=mut>${esc(x.telefono)}</small></div><button class="btn ${env.includes(x.id)?'s':''}" style="width:auto" data-s=${x.id}>${env.includes(x.id)?'✔ Enviado · reenviar':'Enviar'}</button></div>`).join('')||'<p class=mut>No hay clientes para avisar en esta zona.</p>'};
- const gen=()=>{af.style.display=ad.value==='o'?'':'none';at.value='Hola, ¿cómo estás? 👋 Somos de *Central Pack*. '+cuando()+' hacemos *entregas sin costo* por *'+az.value+'* 🚚\n\nSi querés sumar tu pedido, respondé este mensaje y lo coordinamos. ¡Te esperamos! 🙌';lista()};
+ const gen=()=>{af.style.display=ad.value==='o'?'':'none';at.value=fillMsg(msgCfg().visita,{cuando:cuando(),zona:az.value});lista()};
  az.onchange=ad.onchange=af.onchange=gen;gen();
  ac.onclick=async()=>{try{await navigator.clipboard.writeText(at.value);ac.textContent='✔ Copiado'}catch(e){ac.textContent='No se pudo copiar'}setTimeout(()=>{ac.textContent='Copiar mensaje'},1500)};
  al.onclick=e=>{const id=+e.target.dataset.s;if(!id)return;const x=cl.find(r=>r.id===id);window.open(waUrl(x.telefono,at.value),'_blank');const k=key();SD[k]=[...new Set([...(SD[k]||[]),id])];try{sessionStorage.setItem('cp_avz',JSON.stringify(SD))}catch(er){}lista()}}
+
+async function mensajes(){
+ if(!admin){main.innerHTML='<p>Solo el administrador.</p>';return}
+ const{data:cf}=await sb.from('configuracion').select('mensajes').single();const c={...MSG0,...((cf&&cf.mensajes)||{})};
+ const EJ={saldo:'$38.400',dias:'23 días',fecha:'15/11/2026',pedidos:'• Pedido #351 del 15/11/2026: $20.000\n• Pedido #362 del 22/11/2026: $38.400',cuando:'Mañana',zona:'Aguilares'};
+ const T=[['deuda_uno','Recordatorio de deuda: un solo pedido impago','{saldo}  {dias}  {fecha}  {alias}'],['deuda_varios','Recordatorio de deuda: varios pedidos impagos','{saldo}  {pedidos}  {dias}  {alias}'],['visita','Aviso de visita por zona','{cuando}  {zona}']];
+ main.innerHTML=`<a href="#/mas">← Más</a><h2>Mensajes de WhatsApp</h2><p class=mut>Editá los textos que se arman al recordar deudas y al avisar visitas. Lo que va entre llaves, como <b>{saldo}</b>, se completa solo con los datos de cada cliente. Igual podés retocar cada mensaje en WhatsApp antes de enviarlo.</p>
+ <label>Alias para transferir<input id=ma value="${esc(c.alias)}"></label>
+ <label style="display:flex;gap:8px;align-items:center;color:var(--n);font-size:16px"><input type=checkbox id=mse style="width:auto;margin:0" ${c.sin_emojis?'checked':''}> Enviar los mensajes sin emojis (útil si en tu WhatsApp se ven como cuadrados o signos de pregunta)</label>
+ ${T.map(([k,t,h])=>`<div class=ln style="margin-top:12px"><b>${t}</b><br><small class=mut>Podés usar: ${h}</small><textarea id=mt_${k} rows=7>${esc(c[k])}</textarea><button class="btn s" data-r=${k}>Restaurar el texto original</button><p style="margin:10px 0 4px"><small class=mut>Así se va a ver:</small></p><div class=k id=mp_${k} style="white-space:pre-wrap;font-weight:400"></div></div>`).join('')}
+ <button class=btn id=ms style="margin-top:14px">Guardar</button><p id=m class=err></p>`;
+ const cfg=()=>({alias:ma.value.trim()||MSG0.alias,sin_emojis:mse.checked}),pv=()=>{const g=cfg();T.forEach(([k])=>{gid('mp_'+k).textContent=renderTpl(gid('mt_'+k).value,EJ,g)})};
+ main.oninput=pv;main.onchange=pv;pv();
+ main.onclick=e=>{const k=e.target.dataset.r;if(k){gid('mt_'+k).value=MSG0[k];pv()}};
+ ms.onclick=async()=>{m.className='err';m.textContent='';const g=cfg(),o={alias:g.alias,sin_emojis:g.sin_emojis};T.forEach(([k])=>{o[k]=gid('mt_'+k).value.trim()});
+  if(T.some(([k])=>!o[k]))return m.textContent='Ningún mensaje puede quedar vacío.';
+  if((!o.deuda_uno.includes('{saldo}')||!o.deuda_varios.includes('{saldo}'))&&!confirm('Algún mensaje de deuda no incluye {saldo}: el cliente no vería el monto. ¿Guardar igual?'))return;
+  const{error}=await sb.from('configuracion').update({mensajes:o}).eq('id',true);
+  if(error)return m.textContent=/mensajes/.test(error.message)?'Falta ejecutar el script cp_17_mensajes.sql en Supabase.':error.message;
+  window.MSGC=o;m.className='';m.textContent='✔ Guardado: los próximos mensajes ya usan estos textos.'}}
 
 let IMD=90;
 async function inmov(){
