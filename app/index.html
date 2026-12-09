@@ -400,7 +400,7 @@ async function pedidoedit(id){
    if(t>0.5&&confirm('Este pedido tenía pagos por '+money(t)+'.\n\nAceptar = registrar ahora la devolución de ese dinero al cliente.\nCancelar = dejarlo como saldo a favor del cliente (crédito para sus próximos pedidos).')){const{error:e3}=await sb.from('pagos').insert({cliente_id:p.cliente_id,pedido_id:+id,monto:t,medio:'efectivo',fecha:hoy(),tipo:'devolucion',nota:'Devolución por pedido cancelado #'+id});if(e3)return m.textContent=e3.message}}
   P=null;ST=null;GS=null;m.className='';m.textContent='✔ Cambios guardados';setTimeout(()=>pedidoedit(id),700)}}
 function mas(){const row=x=>`<a class=row href="${x[0]}" style="text-decoration:none;color:inherit"><div><b>${x[1]}</b><br><small>${x[3]}</small></div><span class=mut>›</span></a>`;
- main.innerHTML=`<h2>Más</h2>${gv().map(([t,it])=>it.length===1?row(it[0]):`<details class=mm data-g="m:${t}" ${MG['m:'+t]?'open':''}><summary>${t} <small class=mut>· ${it.length}</small></summary>${it.map(row).join('')}</details>`).join('')}`;
+ main.innerHTML=`<h2>Más</h2>${gv().map(([t,it])=>it.length===1?row(it[0]):`<details class=mm data-g="m:${t}" ${MG['m:'+t]?'open':''}><summary>${t}</summary>${it.map(row).join('')}</details>`).join('')}`;
  main.querySelectorAll('details.mm').forEach(d=>d.addEventListener('toggle',()=>{MG[d.dataset.g]=d.open;mgSave()}))}
 
 let ST=null,CH=[],ESF={d:'',h:'',g:'dia',v:'gen',m:'ventas'};
